@@ -252,8 +252,10 @@ function compactState(state: ReturnType<typeof stateValues>) {
   return { revision: state.revision, table_z: state.table_z, hold_steps: state.hold_steps, arms: { left, right } }
 }
 
-export function registerCleanWaypointTools(ctx: Context, request: Request) {
+export function registerCleanWaypointTools(ctx: Context, request: Request, api: 'legacy' | 'openarm' = 'legacy') {
   const strict = (tool: ReturnType<typeof defineTool>) => register(ctx, tool)
+  const route = (name: 'capture_scene' | 'move' | 'hold' | 'finish') => api === 'openarm'
+    ? `/api/openarm/v1/tools/${name}` : `/waypoint/clean/${name === 'capture_scene' ? 'capture' : name}`
   const cameras = views.slice(0, 3)
   const receiptSchema = { type: 'object', additionalProperties: false, properties: {
     ...motionSchema.properties, ...observationFields, pose_reached: { type: 'boolean' },
@@ -270,7 +272,7 @@ export function registerCleanWaypointTools(ctx: Context, request: Request) {
       render: (_args, { state, frames, rgb_targets }) => withFrames({ state: compactState(state), rgb_targets }, frames),
     },
     async execute(_args, { signal }) {
-      const raw = obj(await request('/waypoint/clean/capture', { method: 'GET' }, 10_000, signal))
+      const raw = obj(await request(route('capture_scene'), { method: 'GET' }, 10_000, signal))
       return observation(ctx, raw, signal, cameras)
     },
   }))
@@ -291,7 +293,7 @@ export function registerCleanWaypointTools(ctx: Context, request: Request) {
       if (args.gripper !== undefined && args.gripper !== 0 && args.gripper !== 1) {
         throw new HarnessError('gripper must be 0 (close) or 1 (open).', 'INVALID_GRIPPER')
       }
-      const raw = obj(await post(request, '/waypoint/clean/move', args, signal))
+      const raw = obj(await post(request, route('move'), args, signal))
       return { ...motionResult(raw), ...await observation(ctx, raw, signal, ['top', `wrist_${args.arm}`]),
         pose_reached: bool(raw.pose_reached), gripper_attempted: bool(raw.gripper_attempted) }
     },
@@ -308,7 +310,7 @@ export function registerCleanWaypointTools(ctx: Context, request: Request) {
         withFrames({ hold_verified, error_code, state: compactState(state) }, frames),
     },
     async execute(args, { signal }) {
-      const raw = obj(await post(request, '/waypoint/clean/hold', args, signal))
+      const raw = obj(await post(request, route('hold'), args, signal))
       const result = motionResult(raw)
       const holdVerified = bool(raw.hold_verified)
       if (holdVerified !== result.success) return invalid()
@@ -324,7 +326,7 @@ export function registerCleanWaypointTools(ctx: Context, request: Request) {
     output: { schema: motionSchema, render: (_args, { state, verified, error_code }) =>
       [{ type: 'text', text: JSON.stringify({ verified, error_code, state: compactState(state) }) }] },
     async execute(args, exec) {
-      const raw = obj(await post(request, '/waypoint/clean/finish', args, exec.signal))
+      const raw = obj(await post(request, route('finish'), args, exec.signal))
       const result = motionResult(raw)
       const verified = bool(raw.verified)
       if (verified !== result.success || (verified && (result.state.revision !== args.revision

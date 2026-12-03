@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openarm-dsh-tools"
+version = "0.1.0"
+description = "Callable OpenArm tabletop simulation tools for Python, CLI, and DSH"
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+simulation = ["fastapi", "mujoco", "numpy", "pillow", "pydantic", "uvicorn"]
+
+[project.scripts]
+openarm-tools = "openarm_tools.cli:main"
+
+[tool.setuptools]
+packages = ["openarm_tools", "sim_bridge", "sim_bridge.assets"]
+
+[tool.setuptools.package-data]
+openarm_tools = ["py.typed"]
+"sim_bridge.assets" = ["*.xml"]

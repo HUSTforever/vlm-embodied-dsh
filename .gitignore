@@ -2,6 +2,9 @@
 __pycache__/
 .pytest_cache/
 .worktrees/
+*.egg-info/
+/build/
+/dist/
 .env
 .env.*
 !.env.example

@@ -195,7 +195,10 @@ test('DSH plans one waypoint at a time from photos, previous frames and robot st
   }
 })
 
-test('Uni-Robot profile exposes four tools and uses motion receipts to finish', { timeout: 15_000 }, async () => {
+for (const [profile, prefix, capturePath] of [
+  ['uni-robot', '/waypoint/clean', 'capture'],
+  ['openarm-tools', '/api/openarm/v1/tools', 'capture_scene'],
+]) test(`${profile} exposes four tools and uses motion receipts to finish`, { timeout: 15_000 }, async () => {
   const armState = y => ({ tcp_m: [.28, y, .34], joint_rad: Array(7).fill(0),
     opening: 1, bilateral_contact: false, lifted: false })
   const state = { arms: { left: armState(.09), right: armState(-.09) }, revision: 1, table_z: .30,
@@ -211,7 +214,7 @@ test('Uni-Robot profile exposes four tools and uses motion receipts to finish', 
     const viewFrames = (names = cameras) => names.map(view => ({ view, revision: state.revision, png_base64: png }))
     const receipt = (values = {}) => ({ state, frames: viewFrames(), rgb_targets,
       chunk_count: 0, pi05_calls: 0, frames_per_chunk: 50, success: true, ...values })
-    if (path.endsWith('/capture')) return json(response, { state, rgb_targets, frames: viewFrames() })
+    if (path === `${prefix}/${capturePath}`) return json(response, { state, rgb_targets, frames: viewFrames() })
     assert.equal(args.revision, state.revision)
     if (path.endsWith('/move')) {
       assert.deepEqual(args, { revision: 1, arm: 'right', x: .28, y: -.09, z: .34,
@@ -226,7 +229,7 @@ test('Uni-Robot profile exposes four tools and uses motion receipts to finish', 
       for (const arm of Object.values(state.arms)) { arm.lifted = true; arm.bilateral_contact = true }
       return json(response, receipt({ hold_verified: true, chunk_count: 1 }))
     }
-    assert.equal(path, '/waypoint/clean/finish')
+    assert.equal(path, `${prefix}/finish`)
     return json(response, receipt({ verified: true }))
   })
   let calls = 0
@@ -258,7 +261,7 @@ test('Uni-Robot profile exposes four tools and uses motion receipts to finish', 
   try {
     const child = spawn(process.execPath, [join(agentDir, 'run-biarm.mjs'), '--json', '抓起方块并保持'], {
       cwd: projectDir, env: { ...process.env, DEEPSEEK_API_KEY: 'local-fixture',
-        DEEPSEEK_BASE_URL: model.url, BIARM_BACKEND: 'uni-robot', BIARM_BRIDGE_URL: bridge.url, BIARM_DSH_HOME: home },
+        DEEPSEEK_BASE_URL: model.url, BIARM_BACKEND: profile, BIARM_BRIDGE_URL: bridge.url, BIARM_DSH_HOME: home },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let output = '', errors = ''
@@ -274,7 +277,7 @@ test('Uni-Robot profile exposes four tools and uses motion receipts to finish', 
     const events = output.trim().split('\n').map(line => JSON.parse(line))
     assert.equal(events.at(-1).reason.kind, 'completed', output)
     assert.equal(JSON.parse(events.filter(event => event.type === 'tool_result').at(-1).result).verified, true)
-    assert.deepEqual(paths, ['capture', 'move', 'hold', 'finish'].map(path => '/waypoint/clean/' + path))
+    assert.deepEqual(paths, [capturePath, 'move', 'hold', 'finish'].map(path => `${prefix}/${path}`))
   } finally {
     await Promise.all([bridge.close(), model.close(), rm(home, { recursive: true, force: true })])
   }

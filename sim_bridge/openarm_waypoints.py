@@ -21,6 +21,8 @@ from fastapi import FastAPI, HTTPException
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
+from openarm_tools.client import API
+
 from .waypoint_flow import HORIZON, WaypointFlow
 
 if sys.platform.startswith("linux"):
@@ -445,6 +447,7 @@ def create_app(factory):
     async def observe():
         return await call("observe")
 
+    @app.post(API + "/reset")
     @app.post("/waypoint/reset")
     async def reset(request: Reset):
         return await call("reset", request.seed)
@@ -461,18 +464,22 @@ def create_app(factory):
     async def verify(request: Revision):
         return await call("verify", request)
 
+    @app.get(API + "/tools/capture_scene")
     @app.get("/waypoint/clean/capture")
     async def capture_clean():
         return await call("capture_clean")
 
+    @app.post(API + "/tools/move")
     @app.post("/waypoint/clean/move")
     async def move_clean(request: CleanMove):
         return await call("clean_move", request)
 
+    @app.post(API + "/tools/hold")
     @app.post("/waypoint/clean/hold")
     async def hold_clean(request: Revision):
         return await call("clean_hold", request)
 
+    @app.post(API + "/tools/finish")
     @app.post("/waypoint/clean/finish")
     async def finish_clean(request: Revision):
         return await call("finish_clean", request)
@@ -480,17 +487,17 @@ def create_app(factory):
     return app
 
 
-def main():
+def main(argv=None, *, prog=None):
     import uvicorn
 
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--source", type=Path, required=True, help="path to openarm_bimanual_stack")
     parser.add_argument("--pi05-source", type=Path, help="path to openarm_pi05_dual for optional π0.5 prior")
     parser.add_argument("--pi05-port", type=int, default=8125)
     parser.add_argument("--port", type=int, default=8022)
     parser.add_argument("--seed", type=int, default=3)
     parser.add_argument("--audit", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.audit:
         args.audit.parent.mkdir(parents=True, exist_ok=True)
     prior = Pi05Prior(args.pi05_source, args.pi05_port) if args.pi05_source else None

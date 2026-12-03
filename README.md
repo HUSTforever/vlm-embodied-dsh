@@ -6,6 +6,8 @@ OpenArm 双臂抓取使用 Isaac Lab 场景，可通过 DSH 调用本机微调�
 
 逐点闭环抓取使用 OpenArm MuJoCo 场景。DSH 读取当前与历史照片，发出笛卡尔目标，下层按 50 帧生成动作。见 [逐点抓取与仿真验收](agent/BIARM_WAYPOINTS.md)。
 
+自有的 OpenArm 工具包支持 Python、命令行和 DSH。见 [安装、调用与成功率评测](docs/openarm_tools_usage.md)。
+
 项目源码、配置、测试和精简评测报告使用 Git 管理。每次验证后的改动独立提交。虚拟环境、DSH 会话、凭据、模型权重和原始仿真产物保存在本地。
 
 ## 环境与验收
