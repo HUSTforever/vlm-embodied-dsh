@@ -4,6 +4,7 @@ import type { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { HarnessError } from '@deepseek-ai/dsh-error'
+import { registerWaypointTools } from './waypoint.ts'
 
 export const name = 'dsh-plugin-biarm'
 export const inject = ['tools', 'attachments']
@@ -211,8 +212,15 @@ function registerPolicyTools(ctx: Context, url: URL): void {
 
 export function apply(ctx: Context, config: { baseUrl?: string; backend?: string } = {}): void {
   const backend = config.backend ?? 'scripted'
-  if (backend !== 'scripted' && backend !== 'pi05') throw new Error('BIARM_BACKEND must be scripted or pi05.')
-  const url = origin(config.baseUrl ?? (backend === 'pi05' ? 'http://127.0.0.1:8021' : 'http://127.0.0.1:8020'))
+  const ports = { scripted: 8020, pi05: 8021, waypoint: 8022 }
+  if (backend !== 'scripted' && backend !== 'pi05' && backend !== 'waypoint') {
+    throw new Error('BIARM_BACKEND must be scripted, pi05 or waypoint.')
+  }
+  const url = origin(config.baseUrl ?? `http://127.0.0.1:${ports[backend]}`)
+  if (backend === 'waypoint') {
+    registerWaypointTools(ctx, (path, init, timeout, signal) => request(url, path, init, timeout, signal))
+    return
+  }
   if (backend === 'pi05') {
     registerPolicyTools(ctx, url)
     return

@@ -6,17 +6,23 @@ import { agentDir, prepareRuntime, projectDir } from './runtime.mjs'
 
 try {
   const backend = process.env.BIARM_BACKEND ?? 'scripted'
-  if (!['scripted', 'pi05'].includes(backend)) throw new Error('BIARM_BACKEND must be scripted or pi05.')
+  const profiles = {
+    scripted: { home: '.dsh-biarm', prompt: 'biarm_ops.md', port: 8020 },
+    pi05: { home: '.dsh-biarm-pi05', prompt: 'biarm_pi05_ops.md', port: 8021 },
+    waypoint: { home: '.dsh-biarm-waypoint', prompt: 'biarm_waypoint_ops.md', port: 8022 },
+  }
+  if (!Object.hasOwn(profiles, backend)) throw new Error('BIARM_BACKEND must be scripted, pi05 or waypoint.')
+  const profile = profiles[backend]
   const learned = backend === 'pi05'
-  const home = resolve(process.env.BIARM_DSH_HOME ?? join(agentDir, learned ? '.dsh-biarm-pi05' : '.dsh-biarm'))
+  const home = resolve(process.env.BIARM_DSH_HOME ?? join(agentDir, profile.home))
   const { bin } = prepareRuntime(home)
   const env = {
     ...process.env,
     DSH_HOME: home,
     DSH_TELEMETRY_DISABLED: '1',
     BIARM_BACKEND: backend,
-    BIARM_OPS_PROMPT: readFileSync(join(agentDir, 'skills', learned ? 'biarm_pi05_ops.md' : 'biarm_ops.md'), 'utf8'),
-    BIARM_BRIDGE_URL: process.env.BIARM_BRIDGE_URL ?? `http://127.0.0.1:${learned ? 8021 : 8020}`,
+    BIARM_OPS_PROMPT: readFileSync(join(agentDir, 'skills', profile.prompt), 'utf8'),
+    BIARM_BRIDGE_URL: process.env.BIARM_BRIDGE_URL ?? `http://127.0.0.1:${profile.port}`,
   }
   delete env.SIM_EVAL_TOKEN
   delete env.BIARM_EVAL_TOKEN
@@ -38,8 +44,9 @@ try {
       return
     }
     if (json) process.stdout.write(JSON.stringify(event) + '\n')
-    else if (learned && event.type === 'tool_result' && event.status === 'completed'
-      && typeof event.result === 'string' && event.result.includes('"attempt_id"')) {
+    else if (event.type === 'tool_result' && event.status === 'completed' && typeof event.result === 'string'
+      && ((learned && event.result.includes('"attempt_id"'))
+        || (backend === 'waypoint' && event.result.includes('"verified":true')))) {
       process.stdout.write(event.result.split('\n')[0] + '\n')
     } else if (event.type === 'final' && event.text) process.stdout.write(event.text + '\n')
   })

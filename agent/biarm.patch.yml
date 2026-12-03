@@ -1,4 +1,4 @@
-# The launcher selects the scripted relay or the fine-tuned π0.5 tools.
+# The launcher selects scripted relay, flat π0.5, or vision-driven waypoint skills.
 
 - id: sdk-app-startup
   disabled: true
