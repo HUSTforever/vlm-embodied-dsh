@@ -1,0 +1,25 @@
+fault_probability: 0.25
+seeds: [3, 7, 8, 11, 17, 19, 22, 23, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79]
+tasks:
+  - id: T1
+    layout: drawer_pick
+    instruction: 依次打开抽屉，单独使用 pick 取出抽屉内的红色方块，使用 place 将手中红块放到黄色目标区，最后关闭抽屉。
+    objectives: ["drawer:open", "red_cube:held", "red_cube:target_zone", "drawer:closed"]
+    final:
+      placed: [red_cube]
+      checks: [drawer_closed]
+  - id: T2
+    layout: default
+    instruction: 将红色方块放到黄色目标区，在红块上叠绿块，再在绿块上叠蓝块。最终从下到上必须是红、绿、蓝。
+    objectives: ["red_cube:target_zone", "green_cube:on_red_cube", "blue_cube:on_green_cube"]
+    final:
+      placed: [red_cube]
+      stacks: [{top_obj: green_cube, base_obj: red_cube}, {top_obj: blue_cube, base_obj: green_cube}]
+  - id: T3
+    layout: occluded_pick
+    instruction: 先把挡在绿块上方的蓝块搬到青色停车区 parking_zone。然后单独使用 pick 抓起露出的绿块，使用 place 将手中绿块放到黄色目标区，最后让机械臂归位。
+    objectives: ["blue_cube:parking_zone", "green_cube:held", "green_cube:target_zone", "robot:home"]
+    final:
+      placed: [green_cube]
+      parked: [blue_cube]
+      checks: [home]

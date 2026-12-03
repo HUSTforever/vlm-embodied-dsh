@@ -1,0 +1,10 @@
+mode,task_id,trials,task_successes,task_success_rate_pct,faults_injected,faults_recovered,anomaly_recovery_rate_pct,mean_total_tokens,token_complete_trials,mean_decision_latency_sec,decision_count
+baseline_open_loop,T1,5,2,40.0,3,0,0.0,2401.4,5,4.667897618,5
+baseline_open_loop,T2,5,2,40.0,5,0,0.0,2571.0,5,5.7021795282,5
+baseline_open_loop,T3,5,2,40.0,4,0,0.0,2519.0,5,5.401271278199999,5
+verify_rollback,T1,5,5,100.0,6,6,100.0,159653.8,5,7.058698985218182,55
+verify_rollback,T2,5,3,60.0,14,7,50.0,225567.4,5,8.35142854759375,64
+verify_rollback,T3,5,3,60.0,11,7,63.63636363636363,89975.4,5,8.216585154692307,39
+full_system,T1,5,4,80.0,5,3,60.0,85202.0,5,7.768482194688887,45
+full_system,T2,5,4,80.0,11,8,72.72727272727273,73532.0,5,7.0853683749,40
+full_system,T3,5,3,60.0,13,9,69.23076923076923,83596.8,5,8.868185474522727,44

@@ -1,0 +1,89 @@
+- id: sdk-app-startup
+  disabled: true
+- id: sdk-jsonrpc-server
+  disabled: true
+- id: tool-fs
+  disabled: true
+- id: tool-working-directory
+  disabled: true
+- id: mcp-resources
+  disabled: true
+- id: persistent-bash
+  disabled: true
+- id: persistent-pwsh
+  disabled: true
+- id: terminal-bash
+  disabled: true
+- id: terminal-pwsh
+  disabled: true
+- id: pty
+  disabled: true
+- id: subprocess
+  disabled: true
+- id: plugin-package-inventory-deepseek
+  disabled: true
+- id: session-log-deepseek
+  disabled: true
+- id: compaction-basic
+  disabled: !!js process.env.EMBODIED_MODE === 'baseline_open_loop' || process.env.EMBODIED_MODE === 'verify_rollback'
+- id: image-offload
+  disabled: !!js process.env.EMBODIED_MODE === 'baseline_open_loop' || process.env.EMBODIED_MODE === 'verify_rollback'
+- id: llm-deepseek
+  config:
+    apiKeyEnv: DEEPSEEK_API_KEY
+    defaultContextWindow: !!js Number(process.env.DSH_CONTEXT_WINDOW ?? 1000000)
+    streamIdleTimeoutMs: 172800000
+    maxTokens: 1400
+
+- id: sandbox-policy
+  config:
+    mode: read-only
+    workspaceRoot: !!js process.cwd()
+
+- id: agent-loop
+  config:
+    agents: []
+    maxParallelToolCalls: 1
+
+- id: system-prompt
+  config:
+    includeHarnessIdentity: false
+    includeRuntimeContext: false
+    personaPrefix: !!js process.env.TABLETOP_OPS_PROMPT
+
+- insert:
+    - id: mujoco-bridge
+      name: ./plugins/dsh-plugin-mujoco-bridge/index.ts
+      config:
+        baseUrl: !!js process.env.MUJOCO_BRIDGE_URL ?? 'http://127.0.0.1:8000'
+        registerTools: !!js process.env.EMBODIED_MODE !== 'baseline_open_loop'
+    - id: embodied-guard
+      name: ./plugins/dsh-plugin-embodied-guard/index.ts
+    - id: baseline-plan
+      name: ./plugins/dsh-plugin-baseline-plan.ts
+      disabled: !!js process.env.EMBODIED_MODE !== 'baseline_open_loop'
+    - id: adaptive-planner
+      name: ./plugins/dsh-plugin-adaptive-planner/index.ts
+      disabled: !!js process.env.EMBODIED_MODE === 'baseline_open_loop'
+      config:
+        compaction: !!js process.env.EMBODIED_MODE !== 'verify_rollback'
+        objectives: !!js JSON.parse(process.env.EMBODIED_TASK_OBJECTIVES ?? '[]')
+    - id: eval-meter
+      name: ./plugins/dsh-plugin-eval-metrics.ts
+      disabled: !!js process.env.EMBODIED_METRICS_PATH == null
+      config:
+        path: !!js process.env.EMBODIED_METRICS_PATH
+    - id: agent-default-model
+      name: '@deepseek-ai/dsh-agent-default-model'
+      config:
+        provider: deepseek-official
+        model: deepseek-flash
+        reasoningEffort: 'low'
+    - id: headless-startup
+      name: '@deepseek-ai/dsh-headless/startup'
+    - id: headless-runner
+      name: '@deepseek-ai/dsh-headless'
+      inject: [headlessStartup]
+      config:
+        task: !!js ctx.headlessStartup.task
+        json: !!js ctx.headlessStartup.json

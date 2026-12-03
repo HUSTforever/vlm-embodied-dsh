@@ -1,0 +1,12 @@
+{
+  "name": "vlm-embodied-dsh-agent",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.9" },
+  "scripts": {
+    "start": "node run.mjs",
+    "pretest": "node runtime.mjs",
+    "test": "node --test tests/*.test.ts tests/*.test.mjs",
+    "smoke": "node tests/smoke.mjs"
+  }
+}

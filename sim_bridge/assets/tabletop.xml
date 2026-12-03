@@ -1,0 +1,151 @@
+<mujoco model="tabletop">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast"/>
+  <visual>
+    <global offwidth="1024" offheight="1024"/>
+    <quality shadowsize="2048"/>
+    <headlight ambient="0.30 0.30 0.30" diffuse="0.55 0.55 0.55"/>
+  </visual>
+  <default>
+    <geom friction="0.9 0.01 0.001"/>
+    <default class="arm">
+      <joint damping="2" armature="0.02"/>
+      <geom density="700" material="arm_shell"/>
+      <position kp="90" kv="8"/>
+    </default>
+    <default class="finger">
+      <joint type="slide" range="0 0.035" damping="0.4" armature="0.004"/>
+      <geom type="box" density="600" material="dark" friction="1.4 0.015 0.001"/>
+      <position kp="180" kv="4" ctrlrange="0 0.035"/>
+    </default>
+    <default class="cube">
+      <geom type="box" size="0.025 0.025 0.025" mass="0.055"/>
+    </default>
+  </default>
+  <asset>
+    <texture name="floor_grid" type="2d" builtin="checker" width="128" height="128"
+             rgb1="0.16 0.19 0.22" rgb2="0.20 0.23 0.26"/>
+    <material name="floor" texture="floor_grid" texrepeat="8 8" texuniform="true" reflectance="0"/>
+    <material name="bench" rgba="0.60 0.69 0.72 1" specular="0.22"/>
+    <material name="arm_shell" rgba="0.89 0.91 0.89 1" specular="0.45"/>
+    <material name="dark" rgba="0.10 0.15 0.18 1"/>
+    <material name="cabinet" rgba="0.18 0.30 0.38 1"/>
+    <material name="drawer_front" rgba="0.28 0.48 0.55 1"/>
+  </asset>
+  <worldbody>
+    <light name="key" pos="0.2 -0.7 2.5" dir="0 0.2 -1" directional="true"/>
+    <light name="fill" pos="-0.4 0.6 2.0" diffuse="0.4 0.42 0.46" castshadow="false"/>
+    <geom name="floor" type="plane" size="4 4 0.02" material="floor"/>
+    <geom name="table_top" type="box" pos="0 0 0.69" size="0.72 0.51 0.03" material="bench"/>
+    <geom name="table_left_leg" type="box" pos="-0.59 0 0.33" size="0.035 0.42 0.33" material="dark"/>
+    <geom name="table_right_leg" type="box" pos="0.59 0 0.33" size="0.035 0.42 0.33" material="dark"/>
+    <geom name="target_zone" type="box" pos="0.015 -0.254 0.7207" size="0.067 0.067 0.0007"
+          rgba="0.98 0.74 0.15 1" contype="0" conaffinity="0"/>
+    <!-- The dark outer edge is the physical 25 mm center-distance criterion. -->
+    <geom name="target_tolerance_ring" type="cylinder" pos="0.015 -0.254 0.72146"
+          size="0.025 0.00005" rgba="0.025 0.035 0.07 1" contype="0" conaffinity="0"/>
+    <geom name="target_tolerance_ring_infill" type="cylinder" pos="0.015 -0.254 0.72157"
+          size="0.0215 0.00005" rgba="0.98 0.74 0.15 1" contype="0" conaffinity="0"/>
+    <geom name="target_center_cross_x" type="box" pos="0.015 -0.254 0.72168"
+          size="0.011 0.0017 0.00005" rgba="0.025 0.035 0.07 1" contype="0" conaffinity="0"/>
+    <geom name="target_center_cross_y" type="box" pos="0.015 -0.254 0.72179"
+          size="0.0017 0.011 0.00005" rgba="0.025 0.035 0.07 1" contype="0" conaffinity="0"/>
+    <geom name="target_reference_east" type="box" pos="0.053 -0.254 0.72146"
+          size="0.007 0.0015 0.00005" rgba="0.025 0.035 0.07 1" contype="0" conaffinity="0"/>
+    <geom name="target_reference_west" type="box" pos="-0.023 -0.254 0.72146"
+          size="0.007 0.0015 0.00005" rgba="0.025 0.035 0.07 1" contype="0" conaffinity="0"/>
+    <geom name="target_reference_north" type="box" pos="0.015 -0.216 0.72146"
+          size="0.0015 0.007 0.00005" rgba="0.025 0.035 0.07 1" contype="0" conaffinity="0"/>
+    <geom name="target_reference_south" type="box" pos="0.015 -0.292 0.72146"
+          size="0.0015 0.007 0.00005" rgba="0.025 0.035 0.07 1" contype="0" conaffinity="0"/>
+    <geom name="parking_zone" type="box" pos="-0.16 0.24 0.7207" size="0.056 0.056 0.0007"
+          rgba="0.07 0.73 0.76 1" contype="0" conaffinity="0"/>
+
+    <body name="workspace" pos="0 0 0.80"/>
+    <camera name="third_person" mode="targetbody" target="workspace" pos="0.98 -1.28 2.25" fovy="47"/>
+    <camera name="side_view" mode="targetbody" target="workspace" pos="1.33 0.30 1.24" fovy="48"/>
+
+    <body name="arm_mount" pos="-0.44 0 0.72">
+      <geom type="cylinder" pos="0 0 0.025" size="0.084 0.025" material="dark"/>
+      <body name="turret" pos="0 0 0.05" gravcomp="1" childclass="arm">
+        <joint name="base_yaw" axis="0 0 1" range="-2.7 2.7"/>
+        <geom type="cylinder" pos="0 0 0.049" size="0.055 0.048"/>
+        <body name="upper_arm" pos="0 0 0.107" gravcomp="1">
+          <joint name="shoulder_pitch" axis="0 1 0" range="-1.6 1.6"/>
+          <geom type="capsule" fromto="0 0 0 0.23 0 0.16" size="0.033"/>
+          <body name="forearm" pos="0.23 0 0.16" gravcomp="1">
+            <joint name="elbow_pitch" axis="0 1 0" range="-1.9 1.9"/>
+            <geom type="capsule" fromto="0 0 0 0.26 0 -0.06" size="0.026"/>
+            <body name="wrist_pitch_link" pos="0.26 0 -0.06" gravcomp="1">
+              <joint name="wrist_pitch" axis="0 1 0" range="-1.8 1.8"/>
+              <geom type="sphere" size="0.037" material="dark"/>
+              <body name="wrist" pos="0 0 -0.032" gravcomp="1">
+                <joint name="wrist_yaw" axis="0 0 1" range="-2.7 2.7"/>
+                <geom type="box" size="0.032 0.058 0.014"/>
+                <camera name="wrist" pos="0.038 -0.104 0.085"
+                        xyaxes="1 0 0 0 0.91 0.42" fovy="77"/>
+                <site name="grasp_center" pos="0 0 -0.092" size="0.003" rgba="1 1 1 0"/>
+                <body name="left_finger" pos="0 0.050 -0.057" gravcomp="1" childclass="finger">
+                  <joint name="left_finger_slide" axis="0 -1 0"/>
+                  <geom size="0.016 0.008 0.047"/>
+                </body>
+                <body name="right_finger" pos="0 -0.050 -0.057" gravcomp="1" childclass="finger">
+                  <joint name="right_finger_slide" axis="0 1 0"/>
+                  <geom size="0.016 0.008 0.047"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+
+    <body name="cabinet" pos="0.125 0.325 0.72">
+      <geom type="box" pos="0 0 0.009" size="0.17 0.149 0.009" material="cabinet"/>
+      <geom type="box" pos="-0.16 0 0.077" size="0.01 0.149 0.060" material="cabinet"/>
+      <geom type="box" pos="0.16 0 0.077" size="0.01 0.149 0.060" material="cabinet"/>
+      <geom type="box" pos="0 0.141 0.077" size="0.15 0.008 0.060" material="cabinet"/>
+      <geom type="box" pos="0 0 0.144" size="0.17 0.149 0.009" material="cabinet"/>
+      <body name="drawer" pos="0 0 0.04">
+        <joint name="drawer_slide" type="slide" axis="0 -1 0" range="0 0.17" damping="2"/>
+        <geom name="drawer_floor" type="box" pos="0 -0.009 0" size="0.135 0.123 0.008"
+              material="drawer_front" mass="0.35"/>
+        <geom type="box" pos="-0.129 -0.008 0.022" size="0.006 0.118 0.020" material="drawer_front"/>
+        <geom type="box" pos="0.129 -0.008 0.022" size="0.006 0.118 0.020" material="drawer_front"/>
+        <geom type="box" pos="0 0.107 0.022" size="0.123 0.007 0.020" material="drawer_front"/>
+        <geom type="box" pos="0 -0.141 0.034" size="0.144 0.008 0.031" material="drawer_front"/>
+        <geom type="capsule" fromto="-0.045 -0.143 0.034 -0.045 -0.171 0.034" size="0.006" material="dark"/>
+        <geom type="capsule" fromto="0.045 -0.143 0.034 0.045 -0.171 0.034" size="0.006" material="dark"/>
+        <geom name="drawer_handle" type="capsule" fromto="-0.055 -0.171 0.034 0.055 -0.171 0.034"
+              size="0.008" material="dark"/>
+      </body>
+    </body>
+
+    <body name="red_cube" pos="-0.055 -0.160 0.745" childclass="cube">
+      <freejoint/>
+      <geom rgba="0.90 0.09 0.09 1"/>
+    </body>
+    <body name="green_cube" pos="0.091 -0.065 0.745" childclass="cube">
+      <freejoint/>
+      <geom rgba="0.12 0.79 0.26 1"/>
+    </body>
+    <body name="blue_cube" pos="-0.025 0.106 0.745" childclass="cube">
+      <freejoint/>
+      <geom rgba="0.10 0.30 0.94 1"/>
+    </body>
+  </worldbody>
+  <contact>
+    <!-- These housings share the wrist pitch joint and overlap at its pivot. -->
+    <exclude body1="forearm" body2="wrist"/>
+  </contact>
+  <actuator>
+    <position class="arm" name="base_position" joint="base_yaw" ctrlrange="-2.7 2.7"/>
+    <position class="arm" name="shoulder_position" joint="shoulder_pitch" ctrlrange="-1.6 1.6"/>
+    <position class="arm" name="elbow_position" joint="elbow_pitch" ctrlrange="-1.9 1.9"/>
+    <position class="arm" name="wrist_pitch_position" joint="wrist_pitch" ctrlrange="-1.8 1.8"/>
+    <position class="arm" name="wrist_yaw_position" joint="wrist_yaw" ctrlrange="-2.7 2.7"/>
+    <position class="finger" name="left_finger_position" joint="left_finger_slide"/>
+    <position class="finger" name="right_finger_position" joint="right_finger_slide"/>
+    <position name="drawer_position" joint="drawer_slide" kp="150" kv="7" ctrlrange="0 0.17"/>
+  </actuator>
+</mujoco>
