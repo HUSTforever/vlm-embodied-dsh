@@ -1,5 +1,7 @@
 # DSH 驱动 OpenArm 双臂 π₀.₅ 仿真
 
+这页记录整任务策略的接线与失败样本。分层视觉规划、位置子目标和新仿真结果见 [逐点抓取](BIARM_WAYPOINTS.md)。
+
 DSH 通过 `biarm_pick_both` 执行一个语义任务：左手夹蓝块，右手夹红块并同时抬起保持。FastAPI 桥启动独立的 π₀.₅ 推理进程，再为每次工具调用启动一回合 Isaac Lab。策略接收胸部和双腕 RGB 图像、16 维关节/夹爪状态及固定任务提示。仿真以 50 Hz 消费限速后的 16 维关节和夹爪动作。所选适配器用相对关节位移建模，推理服务按当前观测还原为绝对目标。 [OpenPI 远程推理说明](https://github.com/Physical-Intelligence/openpi/blob/main/docs/remote_inference.md)
 
 本机的 `openarm_pi05_dual` 已有与这项任务匹配的仿真数据 LoRA。另选 LeRobot 单右臂策略或 MuJoCo 左臂堆叠模型会改变动作维度、相机和任务契约。现有 `scripted` 模式仍执行蓝块接力进右托盘。
