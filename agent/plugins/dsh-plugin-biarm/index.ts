@@ -169,10 +169,8 @@ function registerPolicyTools(ctx: Context, url: URL): void {
       } },
       render: (_args, { frames, ...result }) => [
         { type: 'text', text: JSON.stringify(result) },
-        ...frames.flatMap(({ label, step, ...attachment }): ContentBlock[] => [
-          { type: 'text', text: `Last recorded view: ${label}` },
-          { type: 'image', attachment: { ...attachment, attachmentId: AttachmentId(attachment.attachmentId) } },
-        ]),
+        ...frames.map(({ label, step, ...attachment }): ContentBlock =>
+          ({ type: 'image', attachment: { ...attachment, attachmentId: AttachmentId(attachment.attachmentId) } })),
       ],
     },
     timeoutMs: 510_000,

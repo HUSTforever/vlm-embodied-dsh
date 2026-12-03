@@ -20,6 +20,7 @@ async function listen(handler) {
 
 const realBridge = process.env.BIARM_TEST_REAL_URL
 const seed = Number(process.env.BIARM_TEST_SEED ?? 76000)
+const png = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOcoSHHgA0wYRUdtBIAszYA7gV1kJcAAAAASUVORK5CYII='
 
 test('the DSH launcher dispatches a π0.5 grasp and concludes the native turn', {
   timeout: realBridge ? 520_000 : 15_000,
@@ -37,7 +38,7 @@ test('the DSH launcher dispatches a π0.5 grasp and concludes the native turn', 
     response.end(JSON.stringify({ backend: 'pi05', checkpoint_sha256: 'a'.repeat(64),
       attempt_id: `seed-${seed}-fixture`, seed, success: true, reason: 'success',
       steps: 50, duration_sim_s: 1, policy_responses: 2,
-      left_blue_lifted: true, right_red_lifted: true }))
+      left_blue_lifted: true, right_red_lifted: true, last_frame_png_base64: png }))
   })
   const model = await listen(async (request, response) => {
     if (!request.url.endsWith('/messages')) {
@@ -84,7 +85,7 @@ test('the DSH launcher dispatches a π0.5 grasp and concludes the native turn', 
     const results = events.filter(event => event.type === 'tool_result')
     assert.equal(results.length, 1, stdout)
     assert.equal(results[0].status, 'completed', stdout)
-    const verdict = JSON.parse(results[0].result.split('\n')[0])
+    const verdict = JSON.parse(results[0].result)
     assert.equal(verdict.backend, 'pi05')
     assert.equal(verdict.seed, seed)
     assert.ok(verdict.policy_responses > 0, stdout)

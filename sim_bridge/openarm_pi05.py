@@ -151,6 +151,7 @@ class Runtime:
                 or metadata.get("adapter_sha256") != self.checkpoint_sha256
                 or metadata.get("simulation_only") is not True
                 or metadata.get("source_simulation_only") is not True
+                or (metadata.get("provenance") or {}).get("tcp_actions", False) is not False
                 or metadata.get("action_representation") not in ("joint_delta", "absolute")):
             raise ValueError("expected a joint-space dual-arm π0.5 adapter trained in simulation")
         self.provenance = {
