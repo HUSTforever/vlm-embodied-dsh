@@ -25,9 +25,10 @@ PYTHONPATH="$PWD:$PWD/openpi/packages/openpi-client/src" \
 必须用**装好 mujoco + fastapi** 的解释器（本仓库的 `.venv`），并显式给出 openpi-client 源码路径：
 
 ```bash
+REPO=~/cx/"agent 具身智能"/vlm-embodied-dsh
 cd ~/cx/pi0.5
 PYTHONPATH="$PWD:$PWD/openarm_sim:$PWD/openpi/packages/openpi-client/src" \
-  "/home/ytkj/cx/agent 具身智能/vlm-embodied-dsh/.venv/bin/python" \
+  "$REPO/.venv/bin/python" \
   openarm_sim/bridge.py --policy-mode policy --port 8010 --seed 1000
 ```
 
@@ -36,7 +37,7 @@ PYTHONPATH="$PWD:$PWD/openarm_sim:$PWD/openpi/packages/openpi-client/src" \
 ### 3. Agent
 
 ```bash
-cd "/home/ytkj/cx/agent 具身智能/vlm-embodied-dsh"
+cd ~/cx/"agent 具身智能"/vlm-embodied-dsh
 export DEEPSEEK_API_KEY=sk-...
 node agent/run-openarm.mjs "把蓝色海绵块抓进蓝色箱子"
 ```

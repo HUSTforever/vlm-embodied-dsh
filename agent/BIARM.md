@@ -15,7 +15,7 @@
 ## 运行
 
 ```bash
-cd /home/ytkj/cx/pi0.5
+cd ~/cx/pi0.5
 MUJOCO_GL=egl PYTHONPATH="$PWD/openpi/packages/openpi-client/src" \
   openpi/.venv/bin/python biarm_task/relay_v2.py <seed> [录像目录]
 ```
@@ -57,11 +57,11 @@ MUJOCO_GL=egl PYTHONPATH="$PWD/openpi/packages/openpi-client/src" \
 
 ```bash
 # 1) 桥
-cd /home/ytkj/cx/pi0.5
+cd ~/cx/pi0.5
 PYTHONPATH="$PWD:$PWD/biarm_task:$PWD/openpi/packages/openpi-client/src" \
   openpi/.venv/bin/python biarm_task/biarm_bridge.py --port 8020
 # 2) agent
-cd "/home/ytkj/cx/agent 具身智能/vlm-embodied-dsh"
+cd ~/cx/"agent 具身智能"/vlm-embodied-dsh
 export DEEPSEEK_API_KEY=...
 node agent/run-biarm.mjs "把左边的蓝色方块搬到右边的蓝色托盘里"
 ```
