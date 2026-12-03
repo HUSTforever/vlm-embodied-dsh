@@ -4,7 +4,7 @@ import type { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { HarnessError } from '@deepseek-ai/dsh-error'
-import { registerWaypointTools } from './waypoint.ts'
+import { registerCleanWaypointTools, registerWaypointTools } from './waypoint.ts'
 
 export const name = 'dsh-plugin-biarm'
 export const inject = ['tools', 'attachments']
@@ -212,13 +212,17 @@ function registerPolicyTools(ctx: Context, url: URL): void {
 
 export function apply(ctx: Context, config: { baseUrl?: string; backend?: string } = {}): void {
   const backend = config.backend ?? 'scripted'
-  const ports = { scripted: 8020, pi05: 8021, waypoint: 8022 }
-  if (backend !== 'scripted' && backend !== 'pi05' && backend !== 'waypoint') {
-    throw new Error('BIARM_BACKEND must be scripted, pi05 or waypoint.')
+  const ports = { scripted: 8020, pi05: 8021, waypoint: 8022, 'uni-robot': 8022 }
+  if (backend !== 'scripted' && backend !== 'pi05' && backend !== 'waypoint' && backend !== 'uni-robot') {
+    throw new Error('BIARM_BACKEND must be scripted, pi05, waypoint or uni-robot.')
   }
   const url = origin(config.baseUrl ?? `http://127.0.0.1:${ports[backend]}`)
   if (backend === 'waypoint') {
     registerWaypointTools(ctx, (path, init, timeout, signal) => request(url, path, init, timeout, signal))
+    return
+  }
+  if (backend === 'uni-robot') {
+    registerCleanWaypointTools(ctx, (path, init, timeout, signal) => request(url, path, init, timeout, signal))
     return
   }
   if (backend === 'pi05') {

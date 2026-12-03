@@ -194,3 +194,88 @@ test('DSH plans one waypoint at a time from photos, previous frames and robot st
     await Promise.all([bridge?.close(), model.close(), rm(home, { recursive: true, force: true })])
   }
 })
+
+test('Uni-Robot profile exposes four tools and uses motion receipts to finish', { timeout: 15_000 }, async () => {
+  const armState = y => ({ tcp_m: [.28, y, .34], joint_rad: Array(7).fill(0),
+    opening: 1, bilateral_contact: false, lifted: false })
+  const state = { arms: { left: armState(.09), right: armState(-.09) }, revision: 1, table_z: .30,
+    seed: 3, step: 0, hold_steps: 0, sim_time_sec: 0, policy: 'waypoint_flow', private_pose: privateMarker }
+  const paths = []
+  const bridge = await listen(async (request, response) => {
+    const args = await read(request)
+    const path = request.url
+    paths.push(path)
+    const rgb_targets = { red: { xy_m: [.28, -.09], pixel_uv: [80, 90],
+      source: 'current_rgb', anchor_revision: 1 } }
+    const cameras = ['top', 'wrist_left', 'wrist_right']
+    const viewFrames = (names = cameras) => names.map(view => ({ view, revision: state.revision, png_base64: png }))
+    const receipt = (values = {}) => ({ state, frames: viewFrames(), rgb_targets,
+      chunk_count: 0, pi05_calls: 0, frames_per_chunk: 50, success: true, ...values })
+    if (path.endsWith('/capture')) return json(response, { state, rgb_targets, frames: viewFrames() })
+    assert.equal(args.revision, state.revision)
+    if (path.endsWith('/move')) {
+      assert.deepEqual(args, { revision: 1, arm: 'right', x: .28, y: -.09, z: .34,
+        orientation: 'down', yaw_deg: 90, gripper: 0 })
+      state.revision += 2
+      return json(response, receipt({ frames: viewFrames(['top', 'wrist_right']), chunk_count: 3,
+        pose_reached: true, gripper_attempted: true }))
+    }
+    if (path.endsWith('/hold')) {
+      state.revision++
+      state.hold_steps = 50
+      for (const arm of Object.values(state.arms)) { arm.lifted = true; arm.bilateral_contact = true }
+      return json(response, receipt({ hold_verified: true, chunk_count: 1 }))
+    }
+    assert.equal(path, '/waypoint/clean/finish')
+    return json(response, receipt({ verified: true }))
+  })
+  let calls = 0
+  const model = await listen(async (request, response) => {
+    if (!request.url.endsWith('/messages')) return response.writeHead(404).end()
+    const body = await read(request)
+    assert.ok(!JSON.stringify(body).includes(privateMarker))
+    assert.deepEqual(body.tools.map(tool => tool.name).sort(), ['capture_scene', 'finish', 'hold', 'move'])
+    if (calls++ === 0) return toolReply(response, calls, 'capture_scene', {})
+    const previous = lastTool(body.messages)
+    const revision = previous.data.state.revision
+    if (calls === 2) {
+      assert.equal(previous.images, 3)
+      const [x, y] = previous.data.rgb_targets.red.xy_m
+      return toolReply(response, calls, 'move', { revision, arm: 'right', x, y, z: .34,
+        orientation: 'down', yaw_deg: 90, gripper: 0 })
+    }
+    if (calls === 3) {
+      assert.equal(previous.images, 2)
+      assert.equal(previous.data.gripper_attempted, true)
+      assert.equal(previous.data.pose_reached, true)
+      assert.equal(previous.data.state.arms.right.joint_rad, undefined)
+      return toolReply(response, calls, 'hold', { revision })
+    }
+    assert.equal(previous.data.hold_verified, true)
+    return toolReply(response, calls, 'finish', { revision })
+  })
+  const home = await mkdtemp(join(tmpdir(), 'uni-robot-agent-'))
+  try {
+    const child = spawn(process.execPath, [join(agentDir, 'run-biarm.mjs'), '--json', '抓起方块并保持'], {
+      cwd: projectDir, env: { ...process.env, DEEPSEEK_API_KEY: 'local-fixture',
+        DEEPSEEK_BASE_URL: model.url, BIARM_BACKEND: 'uni-robot', BIARM_BRIDGE_URL: bridge.url, BIARM_DSH_HOME: home },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let output = '', errors = ''
+    child.stdout.on('data', chunk => { output += chunk })
+    child.stderr.on('data', chunk => { errors += chunk })
+    const timer = setTimeout(() => child.kill('SIGTERM'), 9_000)
+    try {
+      const [code] = await once(child, 'close')
+      assert.equal(code, 0, output + '\n' + errors)
+    } finally {
+      clearTimeout(timer)
+    }
+    const events = output.trim().split('\n').map(line => JSON.parse(line))
+    assert.equal(events.at(-1).reason.kind, 'completed', output)
+    assert.equal(JSON.parse(events.filter(event => event.type === 'tool_result').at(-1).result).verified, true)
+    assert.deepEqual(paths, ['capture', 'move', 'hold', 'finish'].map(path => '/waypoint/clean/' + path))
+  } finally {
+    await Promise.all([bridge.close(), model.close(), rm(home, { recursive: true, force: true })])
+  }
+})

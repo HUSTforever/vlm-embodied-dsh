@@ -10,8 +10,9 @@ try {
     scripted: { home: '.dsh-biarm', prompt: 'biarm_ops.md', port: 8020 },
     pi05: { home: '.dsh-biarm-pi05', prompt: 'biarm_pi05_ops.md', port: 8021 },
     waypoint: { home: '.dsh-biarm-waypoint', prompt: 'biarm_waypoint_ops.md', port: 8022 },
+    'uni-robot': { home: '.dsh-biarm-uni-robot', prompt: 'biarm_uni_robot_ops.md', port: 8022 },
   }
-  if (!Object.hasOwn(profiles, backend)) throw new Error('BIARM_BACKEND must be scripted, pi05 or waypoint.')
+  if (!Object.hasOwn(profiles, backend)) throw new Error('BIARM_BACKEND must be scripted, pi05, waypoint or uni-robot.')
   const profile = profiles[backend]
   const learned = backend === 'pi05'
   const home = resolve(process.env.BIARM_DSH_HOME ?? join(agentDir, profile.home))
@@ -46,7 +47,7 @@ try {
     if (json) process.stdout.write(JSON.stringify(event) + '\n')
     else if (event.type === 'tool_result' && event.status === 'completed' && typeof event.result === 'string'
       && ((learned && event.result.includes('"attempt_id"'))
-        || (backend === 'waypoint' && event.result.includes('"verified":true')))) {
+        || (['waypoint', 'uni-robot'].includes(backend) && event.result.includes('"verified":true')))) {
       process.stdout.write(event.result.split('\n')[0] + '\n')
     } else if (event.type === 'final' && event.text) process.stdout.write(event.text + '\n')
   })

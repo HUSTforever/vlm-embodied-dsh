@@ -1,4 +1,4 @@
-# The launcher selects scripted relay, flat π0.5, or vision-driven waypoint skills.
+# OpenArm profiles select one model-facing toolset per run.
 
 - id: sdk-app-startup
   disabled: true

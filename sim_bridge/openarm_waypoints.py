@@ -33,6 +33,7 @@ GRASP_LIFT_M = .040
 HOLD_STEPS = 15
 POSE_TOLERANCE_M = .010
 JOINT_DELTA_PER_CHUNK = .41
+MIN_CLEAR_PIXELS = 1100  # 50 mm cube in the calibrated 384 px tabletop view
 
 
 class Revision(BaseModel):
@@ -47,6 +48,10 @@ class Move(Revision):
     z: FiniteFloat
     orientation: Literal["keep", "down"]
     yaw_deg: FiniteFloat | None = Field(default=None, ge=-180, le=180)
+
+
+class CleanMove(Move):
+    gripper: int | None = Field(default=None, ge=0, le=1)
 
 
 class Grip(Revision):
@@ -65,12 +70,20 @@ def png(rgb) -> str:
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
-def cube_pixels(rgb: np.ndarray, color: str) -> np.ndarray | None:
+def cube_pixels(rgb: np.ndarray, color: str) -> np.ndarray:
     r, g, b = rgb.astype(np.float32).transpose(2, 0, 1)
     mask = ((r > g * 1.7) & (r > b * 1.7) & (r > 62) if color == "red"
             else (b > r * 1.65) & (g > r * 1.5) & (b > 55))
-    pixels = np.argwhere(mask)
-    return np.median(pixels, axis=0) if len(pixels) >= 20 else None
+    return np.argwhere(mask)
+
+
+def select_clean_estimate(previous, candidate):
+    """Keep the last usable RGB position when an arm covers the color mask."""
+    if candidate is not None and candidate["visible_pixels"] >= MIN_CLEAR_PIXELS and (
+        previous is None or candidate["visible_pixels"] >= .7 * previous["visible_pixels"]
+    ):
+        return candidate
+    return None if previous is None else {**previous, "source": "last_clear_rgb"}
 
 
 class Pi05Prior:
@@ -152,6 +165,8 @@ class World:
         self.top_history = None
         self.previous_top = None
         self.goals = {}
+        self.clean_estimates = {}
+        self.clean_hold_revision = None
         self.command = self.measured()
         self.command[14:] = 1.
         self.initial_z = {side: self.env.object_position(color)[2] for side, color in COLORS.items()}
@@ -196,9 +211,9 @@ class World:
 
     def from_rgb(self, top: np.ndarray, color: str):
         pixels = cube_pixels(top, color)
-        if pixels is None:
+        if len(pixels) < 20:
             return None
-        v, u = pixels
+        v, u = np.median(pixels, axis=0)
         height, width = top.shape[:2]
         camera = self.env.model.camera("chest").id
         focal = height / (2 * np.tan(np.deg2rad(self.env.model.cam_fovy[camera] / 2)))
@@ -208,26 +223,46 @@ class World:
         origin = self.env.data.cam_xpos[camera]
         top_surface = self.env.config["table_height"] + .05
         xy = (origin + ray * ((top_surface - origin[2]) / ray[2]))[:2]
-        return {"xy_m": xy.round(4).tolist(), "pixel_uv": [round(u, 1), round(v, 1)]}
+        return {"xy_m": xy.round(4).tolist(), "pixel_uv": [round(u, 1), round(v, 1)],
+                "visible_pixels": len(pixels)}
 
-    def observe(self) -> dict:
+    def observe(self, *, clean=False, arm=None) -> dict:
         top = self.env.render("chest", width=384, height=384)
         current = {"view": "top", "revision": self.revision, "png_base64": png(top)}
         if self.top_history is not None and self.top_history["revision"] != self.revision:
             self.previous_top = {**self.top_history, "view": "previous_top"}
         self.top_history = current
+        wrist_views = VIEWS[1:] if arm is None else (f"wrist_{arm}",)
         views = [current, *(
             {"view": view, "revision": self.revision,
              "png_base64": png(self.env.render(view, width=384, height=384))}
-            for view in VIEWS[1:]
+            for view in wrist_views
         )]
-        if self.previous_top:
+        if self.previous_top and not clean:
             views.append(self.previous_top)
         state = self.state()
-        estimates = {color: self.from_rgb(top, color) for side, color in COLORS.items()
-                     if not state["arms"][side]["lifted"]}
-        return {"state": state, "rgb_targets": {color: value for color, value in estimates.items() if value},
-                "frames": views}
+        estimates = {}
+        for side, color in COLORS.items():
+            if state["arms"][side]["lifted"]:
+                self.clean_estimates.pop(color, None)
+                continue
+            candidate = self.from_rgb(top, color)
+            if clean:
+                if candidate is not None:
+                    candidate = {**candidate, "anchor_revision": self.revision, "source": "current_rgb"}
+                selected = select_clean_estimate(self.clean_estimates.get(color), candidate)
+                if selected is not None:
+                    self.clean_estimates[color] = selected
+                    estimates[color] = selected
+            elif candidate is not None:
+                estimates[color] = {k: candidate[k] for k in ("xy_m", "pixel_uv")}
+        return {"state": state, "rgb_targets": estimates, "frames": views}
+
+    def capture_clean(self):
+        return self.observe(clean=True)
+
+    def clean_receipt(self, result, arm=None):
+        return {**result, **self.observe(clean=True, arm=arm)}
 
     def result(self, success: bool, error_code=None, *, chunks=0, prior_calls=0, **metrics):
         return {"state": self.state(), "success": success, "error_code": error_code,
@@ -323,19 +358,39 @@ class World:
         blocked = self.guard(request.revision)
         if blocked:
             return blocked
-        if request.opening == 0:
-            goal = self.goals.get(request.arm)
-            xyz = self.env.tcp_pose(request.arm)[0]
+        return self.set_opening(request.arm, request.opening)
+
+    def set_opening(self, arm, opening):
+        if opening == 0:
+            goal = self.goals.get(arm)
+            xyz = self.env.tcp_pose(arm)[0]
             if (goal is None or np.linalg.norm(xyz - goal) > POSE_TOLERANCE_M
                     or xyz[2] > self.env.config["table_height"] + .060):
                 return self.result(False, "GRASP_POSE_NOT_REACHED")
         command = self.command.copy()
-        command[14 + ARMS.index(request.arm)] = request.opening
+        command[14 + ARMS.index(arm)] = opening
         self.revision += 1
         error, chunks, calls = self.execute(command)
-        if not error and request.opening == 0 and not self.evidence()[request.arm]["bilateral_contact"]:
+        if not error and opening == 0 and not self.evidence()[arm]["bilateral_contact"]:
             error = "NO_GRASP_CONTACT"
         return self.result(not error, error, chunks=chunks, prior_calls=calls)
+
+    def clean_move(self, request: CleanMove):
+        blocked = self.guard(request.revision)
+        if blocked:
+            return self.clean_receipt({**blocked, "pose_reached": False, "gripper_attempted": False}, request.arm)
+        if request.gripper == 0 and request.z > self.env.config["table_height"] + .060:
+            result = self.result(False, "GRASP_POSE_NOT_REACHED")
+        else:
+            result = self.move(request)
+        pose_reached = result["success"]
+        gripper_attempted = pose_reached and request.gripper is not None
+        if gripper_attempted:
+            grip = self.set_opening(request.arm, request.gripper)
+            result = {**result, **grip, "chunk_count": result["chunk_count"] + grip["chunk_count"],
+                      "pi05_calls": result["pi05_calls"] + grip["pi05_calls"]}
+        return self.clean_receipt({**result, "pose_reached": pose_reached,
+                                   "gripper_attempted": gripper_attempted}, request.arm)
 
     def verify(self, request: Revision):
         blocked = self.guard(request.revision)
@@ -347,6 +402,19 @@ class World:
         if not error and self.hold_steps < HOLD_STEPS:
             error = "BOTH_CUBES_NOT_HELD"
         return self.result(not error, error, chunks=chunks, prior_calls=calls)
+
+    def clean_hold(self, request: Revision):
+        result = self.verify(request)
+        if result["success"]:
+            self.clean_hold_revision = self.revision
+        return self.clean_receipt({**result, "hold_verified": result["success"]})
+
+    def finish_clean(self, request: Revision):
+        blocked = self.guard(request.revision)
+        if blocked:
+            return {**blocked, "verified": False}
+        verified = self.clean_hold_revision == self.revision and self.hold_steps >= HOLD_STEPS
+        return {**self.result(verified, None if verified else "BOTH_CUBES_NOT_HELD"), "verified": verified}
 
     def close(self):
         self.env.close()
@@ -392,6 +460,22 @@ def create_app(factory):
     @app.post("/waypoint/verify")
     async def verify(request: Revision):
         return await call("verify", request)
+
+    @app.get("/waypoint/clean/capture")
+    async def capture_clean():
+        return await call("capture_clean")
+
+    @app.post("/waypoint/clean/move")
+    async def move_clean(request: CleanMove):
+        return await call("clean_move", request)
+
+    @app.post("/waypoint/clean/hold")
+    async def hold_clean(request: Revision):
+        return await call("clean_hold", request)
+
+    @app.post("/waypoint/clean/finish")
+    async def finish_clean(request: Revision):
+        return await call("finish_clean", request)
 
     return app
 
