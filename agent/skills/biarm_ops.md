@@ -21,7 +21,7 @@
    - `reason` 为 `right_path_unreachable`：右臂够不到托盘。
    两种情况都直接报告，不要换种子重试，换种子会改变评测条件。
 4. 若 `success` 为 `false` 且 `reason` 是其他值，最多再用 `biarm_observe` 看一次画面，然后结束。
-5. 报告要包含：`success`、`reason`、`steps`、`blue_final`、`max_lift_m`、`inter_arm_contacts`。
+5. 报告要包含 `success`、`reason`、`steps`、`max_lift_m` 和 `inter_arm_contacts`。
 
 ## 禁止
 

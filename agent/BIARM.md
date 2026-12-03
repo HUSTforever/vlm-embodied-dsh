@@ -40,9 +40,7 @@ MUJOCO_GL=egl PYTHONPATH="$PWD/openpi/packages/openpi-client/src" \
 
 ## 已知边界
 
-- 没有学习策略参与：π₀.₅ 本机只有右臂 8 维权重，双臂 π₀.₅ 项目自身是 0/2，见
-  `OPENARM.md` 的说明。
-- 尚未接入 DSH 工具：目前是命令行脚本，agent 侧还缺一个 `biarm_run` 工具和对应 bridge。
+- 这个接力任务由脚本执行。左蓝右红同时夹起有独立的 [双臂 π₀.₅ 模式](BIARM_PI05.md)。
 - 随机布局下 2/3，离"稳"还差得远；上游 IK 失败率是主要来源。
 
 ## 接入 DSH（已完成）
@@ -68,9 +66,8 @@ export DEEPSEEK_API_KEY=...
 node agent/run-biarm.mjs "把左边的蓝色方块搬到右边的蓝色托盘里"
 ```
 
-实测：agent 一次 `biarm_run(seed=1000)` 即成功，`success=true`、1378 步、
-`blue_final=[0.3013,-0.2606,-0.3329]`、两臂接触计数均为 0；它还把方块坐标与托盘中心
-做了 1.5 mm 的交叉核对。
+历史实测中，agent 一次 `biarm_run(seed=1000)` 即成功，共 1378 步，意外接触计数均为 0。
+现在模型只接收物理判定、诊断指标和画面，物体坐标用于本地评分。
 
 ## 仿真数据与 π₀.₅ 微调（已跑通一次）
 

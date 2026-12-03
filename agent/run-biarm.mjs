@@ -5,15 +5,21 @@ import { createInterface } from 'node:readline'
 import { agentDir, prepareRuntime, projectDir } from './runtime.mjs'
 
 try {
-  const home = resolve(process.env.BIARM_DSH_HOME ?? join(agentDir, '.dsh-biarm'))
+  const backend = process.env.BIARM_BACKEND ?? 'scripted'
+  if (!['scripted', 'pi05'].includes(backend)) throw new Error('BIARM_BACKEND must be scripted or pi05.')
+  const learned = backend === 'pi05'
+  const home = resolve(process.env.BIARM_DSH_HOME ?? join(agentDir, learned ? '.dsh-biarm-pi05' : '.dsh-biarm'))
   const { bin } = prepareRuntime(home)
   const env = {
     ...process.env,
     DSH_HOME: home,
     DSH_TELEMETRY_DISABLED: '1',
-    BIARM_OPS_PROMPT: readFileSync(join(agentDir, 'skills', 'biarm_ops.md'), 'utf8'),
-    BIARM_BRIDGE_URL: process.env.BIARM_BRIDGE_URL ?? 'http://127.0.0.1:8020',
+    BIARM_BACKEND: backend,
+    BIARM_OPS_PROMPT: readFileSync(join(agentDir, 'skills', learned ? 'biarm_pi05_ops.md' : 'biarm_ops.md'), 'utf8'),
+    BIARM_BRIDGE_URL: process.env.BIARM_BRIDGE_URL ?? `http://127.0.0.1:${learned ? 8021 : 8020}`,
   }
+  delete env.SIM_EVAL_TOKEN
+  delete env.BIARM_EVAL_TOKEN
   const args = process.argv.slice(2)
   const json = args.includes('--json')
   const patch = join(agentDir, 'biarm.patch.yml')
@@ -32,7 +38,10 @@ try {
       return
     }
     if (json) process.stdout.write(JSON.stringify(event) + '\n')
-    else if (event.type === 'final') process.stdout.write(event.text + '\n')
+    else if (learned && event.type === 'tool_result' && event.status === 'completed'
+      && typeof event.result === 'string' && event.result.includes('"attempt_id"')) {
+      process.stdout.write(event.result.split('\n')[0] + '\n')
+    } else if (event.type === 'final' && event.text) process.stdout.write(event.text + '\n')
   })
   const stop = () => child.kill('SIGTERM')
   process.once('SIGINT', stop)

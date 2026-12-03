@@ -1,6 +1,4 @@
-# Dual-arm relay agent: the same 13 general-purpose entries are disabled as in
-# `embodied.patch.yml`, but the model tools are the VLA policy instead of
-# symbolic MuJoCo skills.
+# The launcher selects the scripted relay or the fine-tuned π0.5 tools.
 
 - id: sdk-app-startup
   disabled: true
@@ -56,7 +54,8 @@
     - id: biarm
       name: ./plugins/dsh-plugin-biarm/index.ts
       config:
-        baseUrl: !!js process.env.BIARM_BRIDGE_URL ?? 'http://127.0.0.1:8020'
+        backend: !!js process.env.BIARM_BACKEND
+        baseUrl: !!js process.env.BIARM_BRIDGE_URL
     - id: agent-default-model
       name: '@deepseek-ai/dsh-agent-default-model'
       config:
